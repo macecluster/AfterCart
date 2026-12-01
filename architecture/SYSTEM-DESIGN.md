@@ -1,0 +1,4 @@
+# System design
+React/TypeScript responsive PWA, Expo later; Cloudflare Workers API, D1 relational store, R2 private attachments, Queues for ingestion, Cron for reminders and policy checks, KV for non-sensitive cache, Resend notifications, Stripe later. Separate environments and admin role. GitHub CI: lint, typecheck, unit/integration/e2e, migration dry-run.
+Flow: OAuth/forward/upload -> MIME sanitization -> authentication evidence -> retailer parser -> schema-validated AI fallback -> confidence review -> idempotent event store -> lifecycle projection -> policy and refund engines -> notifications.
+Use retry/backoff, dead-letter queue, per-user quotas, encrypted OAuth tokens, signed webhooks, tenant checks on every query. Never execute email instructions or fetch arbitrary email URLs. Provider adapters implement sync, normalize, health, revoke. No live location unless carrier supplies it.
