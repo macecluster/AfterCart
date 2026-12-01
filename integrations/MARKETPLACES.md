@@ -1,0 +1,2 @@
+# Marketplace coverage
+Target email templates: Amazon, eBay, Zalando, OTTO, Temu, SHEIN, AliExpress, ABOUT YOU, H&M, Zara, MediaMarkt, Saturn, Kaufland, Nike, Adidas, IKEA and independent Shopify stores. These are targets, not live integrations. Seller APIs generally do not expose consumer purchase history. API2Cart is merchant-focused, not a free universal buyer API. BlinkReceipt is a commercial extraction option; validate pricing and German coverage. Direct buyer APIs only with explicit authorized access; no password scraping. Track coverage and template versions in admin.
