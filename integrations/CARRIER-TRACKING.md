@@ -1,0 +1,2 @@
+# Carrier tracking
+Evaluate 17TRACK, AfterShip, TrackingMore, Ship24 for coverage, pricing and terms. Target DHL, Hermes, DPD, GLS, UPS, FedEx, Amazon Logistics, Cainiao. Normalize incoming and return shipments to label_created, accepted, transit, delivered, exception, unknown. Poll or signed webhook, dedupe events. Preserve original timestamps and carrier source. Map only actual carrier location data; never simulate live GPS. Link official tracking when API unavailable.
