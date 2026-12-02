@@ -20,12 +20,12 @@ export interface ProviderAdapter<Connection, Event> {
   sync(connection: Connection, cursor?: string): Promise<{ events: Event[]; cursor: string }>
   revoke(connection: Connection): Promise<void>
 }
-export function application(auth?: Auth, store?: Store) {
+export function application(auth?: Auth, store?: Store, forwarding?: (request: Request, workspaceId: string) => Promise<Response>) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
     const { pathname } = url
     if (pathname.startsWith('/v1/auth/')) return auth ? auth.handle(request) : json({ error: 'unavailable' }, 503)
-    if (request.method !== 'GET') return json({ error:'method-not-allowed' }, 405)
+    if (request.method !== 'GET' && pathname !== '/v1/forwarding') return json({ error:'method-not-allowed' }, 405)
     if (pathname === '/v1/health') return json({ status: 'ok' })
     if (pathname === '/v1/demo') {
       const state = url.searchParams.get('state') ?? 'full'
@@ -36,6 +36,7 @@ export function application(auth?: Auth, store?: Store) {
     if (!identity?.verified) return json({ error:'authentication-required' }, 401)
     const requestedWorkspace = url.searchParams.get('workspace')
     if (requestedWorkspace && requestedWorkspace !== identity.workspaceId) return json({ error:'forbidden' }, 403)
+    if (pathname === '/v1/forwarding') return forwarding ? forwarding(request,identity.workspaceId) : json({error:'unavailable'},503)
     if (pathname === '/v1/admin') return identity.role === 'admin'
       ? json({ status:'local', providers: [] }) : json({ error:'forbidden' }, 403)
     const data = await store?.read(identity.workspaceId)

@@ -7,11 +7,13 @@ const templates = new Map([
   ['bestellung@aftercart-markt.example', /^(Bestellung bestätigt|Paket versendet|Erstattung veranlasst)$/],
 ])
 
-export async function parse(message: Message): Promise<{ review: string } | { event: Parsed }> {
+export async function parse(message: Message): Promise<{ review: 'sender-unverified' | 'unsupported-content' | 'unknown-template' | 'missing-evidence' } | { event: Parsed }> {
   const template = templates.get(message.sender.toLowerCase())
   if (!template || !message.authenticated) return { review: 'sender-unverified' }
   if (message.plainText.length > 16000 || /[<>]/.test(message.plainText)) return { review: 'unsupported-content' }
   if (!template.test(message.subject)) return { review: 'unknown-template' }
+  const fields = message.plainText.split('\n').map(line=>line.split(':',1)[0])
+  if (new Set(fields).size !== fields.length) return { review: 'missing-evidence' }
   const order = /^Order: ([A-Z0-9-]{3,48})$/m.exec(message.plainText)?.[1]
   const date = /^Date: (\d{4}-\d{2}-\d{2})$/m.exec(message.plainText)?.[1]
   const value = /^Amount: (EUR|USD|GBP) (\d{1,12})$/m.exec(message.plainText)
@@ -35,7 +37,10 @@ export function project(events: Parsed[]) {
     seen.add(event.fingerprint)
     const existing = orders.get(event.order)
     if (!existing && event.kind === 'order') orders.set(event.order, [event])
-    else if (!existing || event.kind === 'order' || existing.some(e => e.kind === event.kind && e.eventId === event.eventId)) review.push(event)
+    else if (!existing || event.kind === 'order' || event.date < existing[0].date
+      || (event.amount && event.amount.currency !== existing[0].amount?.currency)
+      || (event.kind === 'refund' && (event.amount?.minor ?? 0) + existing.reduce((sum,row)=>sum+(row.kind==='refund' ? row.amount?.minor ?? 0 : 0),0) > (existing[0].amount?.minor ?? 0))
+      || existing.some(e => e.kind === event.kind && e.eventId === event.eventId)) review.push(event)
     else existing.push(event)
   }
   return { orders, review }

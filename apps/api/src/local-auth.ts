@@ -41,9 +41,8 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
         const identity = await this.authenticate(request)
         return identity ? json(identity) : json({ error:'authentication-required' }, 401)
       }
-      const origin = request.headers.get('origin')
-      const originAllowed = origin && /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174|3000)$/.test(origin)
-      if (request.method !== 'POST' || !originAllowed || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+      const origin = localOrigin(request)
+      if (request.method !== 'POST' || !origin || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
         return json({ error:'invalid-request' }, 403)
       }
       if (Date.now() - windowStart >= 60_000) { attempts = 0; windowStart = Date.now() }
@@ -105,4 +104,9 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
       return new Response(null, { status:204, headers:{'Set-Cookie':cookie(id, sessionAge, secure), 'Cache-Control':'no-store'} })
     },
   }
+}
+
+export function localOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+  return origin && /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174|3000)$/.test(origin) ? origin : null
 }
