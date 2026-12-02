@@ -13,10 +13,15 @@ export function localForwarding(inbox: ReturnType<typeof localInbox>) {
     let input: unknown
     try { input = await request.json() } catch { return json({error:'invalid-input'},400) }
     if (!input || typeof input !== 'object') return json({error:'invalid-input'},400)
-    const {action,sample,id} = input as Record<string,unknown>
+    const {action,sample,id,correction} = input as Record<string,unknown>
     if (action === 'create' || action === 'revoke') inbox.address(workspaceId,action)
     else if (action === 'dismiss' && typeof id === 'string') {
       if (!inbox.dismiss(workspaceId,id)) return json({error:'not-found'},404)
+    } else if (action === 'correct' && typeof id === 'string') {
+      const result = inbox.correct(workspaceId,id,correction)
+      if (result === 'unavailable') return json({error:result},404)
+      if (result !== 'corrected') return json({error:result},result === 'conflict' ? 409 : 400)
+      return json({...inbox.snapshot(workspaceId),result})
     } else if (action === 'simulate' && forwardingSamples.includes(sample as ForwardingSample)) {
       const address = inbox.snapshot(workspaceId).address
       if (!address) return json({error:'forwarding-inactive'},409)

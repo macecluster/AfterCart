@@ -104,3 +104,24 @@ test('forwarding rate limit resets after one minute', async () => {
   clock = 60_000
   assert.equal(await inbox.receive(envelope),'duplicate')
 })
+
+test('manual correction accepts only eligible reviews and leaves original replay evidence intact', async () => {
+  const inbox = localInbox()
+  const address = inbox.address('a','create')!
+  const unknown = forwardingSample('unknown',address)
+  await inbox.receive(unknown)
+  const unverified = forwardingSample('unverified',address)
+  await inbox.receive(unverified)
+  const correction = {orderReference:'SAMPLE-42',item:'Desk lamp',date:unknown.plainText.match(/Date: (.*)/)![1],minor:2300,currency:'EUR'}
+  assert.equal(inbox.correct('b',unknown.providerId,correction),'unavailable')
+  assert.equal(inbox.correct('a',unverified.providerId,correction),'unavailable')
+  assert.equal(inbox.correct('a',unknown.providerId,{...correction,item:'<img>'}),'invalid')
+  assert.equal(inbox.correct('a',unknown.providerId,correction),'corrected')
+  assert.equal(inbox.correct('a',unknown.providerId,correction),'unavailable')
+  const order = inbox.dataset('a',demo('empty')).orders[0]
+  assert.equal(order.items[0].name,'Desk lamp')
+  assert.equal(order.evidence.source,'manual:'+unknown.providerId)
+  assert.equal(await inbox.receive(unknown),'duplicate')
+  await inbox.receive({...unknown,providerId:'other',subject:'Another unknown template'})
+  assert.equal(inbox.correct('a','other',correction),'conflict')
+})

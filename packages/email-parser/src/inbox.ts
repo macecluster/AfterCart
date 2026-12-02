@@ -8,10 +8,15 @@ export interface ReviewExtractor {
 }
 export type ReviewCandidate = { orderReference: string; date: string; minor: number; currency: Currency }
 export type ReviewReason = 'sender-unverified' | 'unsupported-content' | 'unknown-template' | 'missing-evidence' | 'unmatched-event' | 'conflicting-event'
-export type ReviewEntry = { id: string; reason: ReviewReason; dismissed: boolean; candidate?: ReviewCandidate }
+export type ReviewEntry = { id: string; reason: ReviewReason; dismissed: boolean; candidate?: ReviewCandidate; correctable?: boolean }
 export type InboxSnapshot = { address: string | null; accepted: number; reviews: ReviewEntry[] }
 
-type RecordEntry = { id: string; event?: Parsed; item?: string; review?: ReviewEntry }
+type RecordEntry = { id: string; fingerprint: string; event?: Parsed; item?: string; review?: ReviewEntry; correctionSender?: string }
+export type InboxState = { address: string | null; records: RecordEntry[] }
+export interface InboxStorage {
+  load(): Iterable<readonly [string, InboxState]>
+  save(workspaceId: string, state: InboxState): void
+}
 type Workspace = {
   address: string | null
   received: Map<string, RecordEntry>
@@ -40,9 +45,26 @@ function limits(message: Message) {
     && new TextEncoder().encode(message.plainText).length <= 16_000
 }
 
-export function localInbox(extractor?: ReviewExtractor, now = Date.now) {
+export function localInbox(extractor?: ReviewExtractor, now = Date.now, storage?: InboxStorage) {
   const tenants = new Map<string,Workspace>()
   const recipients = new Map<string,string>()
+  for (const [id,state] of storage?.load() ?? []) {
+    tenants.set(id,{
+      address:state.address, received:new Map(state.records.map(record=>[record.id,record])),
+      fingerprints:new Set(state.records.map(record=>record.fingerprint)), window:{start:now(),attempts:0},
+    })
+    if (state.address) recipients.set(state.address,id)
+  }
+  const save = (workspaceId: string, address: string | null, records: Iterable<RecordEntry>) => {
+    if (storage) storage.save(workspaceId,{address,records:[...records]})
+  }
+  const replace = (workspaceId: string,workspace: Workspace,entry: RecordEntry) => {
+    const next = new Map(workspace.received)
+    next.set(entry.id,entry)
+    save(workspaceId,workspace.address,next.values())
+    workspace.received = next
+    workspace.fingerprints.add(entry.fingerprint)
+  }
   const get = (workspaceId: string) => {
     let workspace = tenants.get(workspaceId)
     if (!workspace) {
@@ -67,10 +89,13 @@ export function localInbox(extractor?: ReviewExtractor, now = Date.now) {
     address(workspaceId: string, action: 'create'|'revoke') {
       const workspace = get(workspaceId)
       if (action === 'revoke' && workspace.address) {
+        save(workspaceId,null,workspace.received.values())
         recipients.delete(workspace.address)
         workspace.address = null
       } else if (action === 'create' && !workspace.address) {
-        workspace.address = `${crypto.randomUUID()}@forward.aftercart.invalid`
+        const address = `${crypto.randomUUID()}@forward.aftercart.invalid`
+        save(workspaceId,address,workspace.received.values())
+        workspace.address = address
         recipients.set(workspace.address,workspaceId)
       }
       return workspace.address
@@ -85,9 +110,23 @@ export function localInbox(extractor?: ReviewExtractor, now = Date.now) {
       const issue = projections(workspace).issues.find(issue=>issue.id===id && !issue.dismissed)
       const record = workspace.received.get(id)
       if (!issue || !record) return false
-      record.event = undefined
-      record.review = {...issue,dismissed:true}
+      replace(workspaceId,workspace,{...record,event:undefined,review:{...issue,dismissed:true}})
       return true
+    },
+    correct(workspaceId: string, id: string, input: unknown) {
+      const workspace = get(workspaceId)
+      const record = workspace.received.get(id)
+      if (!record?.review?.correctable || record.review.dismissed || !record.correctionSender) return 'unavailable'
+      const fields = candidate(input)
+      const item = input && typeof input === 'object' && 'item' in input && typeof input.item === 'string' ? input.item.trim() : ''
+      if (!fields || !item || item.length > 100 || /[<>\u0000-\u001f]/.test(item) || fields.date > new Date(now()).toISOString().slice(0,10)) return 'invalid'
+      const order = record.correctionSender + '/' + fields.orderReference
+      if (projections(workspace).orders.has(order)) return 'conflict'
+      replace(workspaceId,workspace,{id,fingerprint:record.fingerprint,item,event:{
+        fingerprint:record.fingerprint,order,kind:'order',date:fields.date,source:'manual:'+id,
+        confidence:0,version:1,amount:{minor:fields.minor,currency:fields.currency},
+      }})
+      return 'corrected'
     },
     async receive(envelope: Envelope) {
       const recipient = envelope.recipient.toLowerCase()
@@ -112,11 +151,12 @@ export function localInbox(extractor?: ReviewExtractor, now = Date.now) {
       if (workspace.address !== recipient) return 'unknown-recipient' as const
       if (workspace.received.has(envelope.providerId) || workspace.fingerprints.has(hash)) return 'duplicate' as const
       if (workspace.received.size >= maxRecords) return 'inbox-full' as const
-      workspace.fingerprints.add(hash)
       const id = envelope.providerId
-      workspace.received.set(id,reason || !('event' in result)
-        ? {id,review:{id,reason:reason ?? 'missing-evidence',dismissed:false,candidate:proposed}}
-        : {id,event:{...result.event,fingerprint:hash},item})
+      const correctable = reason === 'unknown-template' || (reason === 'missing-evidence' && 'event' in result && result.event.kind === 'order')
+      replace(workspaceId,workspace,reason || !('event' in result)
+        ? {id,fingerprint:hash,correctionSender:correctable?envelope.sender.toLowerCase():undefined,
+          review:{id,reason:reason ?? 'missing-evidence',dismissed:false,candidate:proposed,correctable}}
+        : {id,fingerprint:hash,event:{...result.event,fingerprint:hash},item})
       return 'accepted' as const
     },
     dataset(workspaceId: string, base: Dataset): Dataset {

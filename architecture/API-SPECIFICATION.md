@@ -10,4 +10,4 @@ The local API exposes health, synthetic demo retrieval, local email/password ses
 
 ## Phase 2 local forwarding
 
-`GET /v1/forwarding` reads the verified session workspace’s address and review queue. `POST /v1/forwarding` accepts local-origin JSON actions `create`, `revoke`, `simulate` with a fixture name, and `dismiss` with a review ID. The browser cannot provide trust metadata. The local API projects only matched events into authenticated order, shipment and refund reads. A refund email alone never supplies received-payment evidence.
+`GET /v1/forwarding` reads the verified session workspace’s address and review queue. `POST /v1/forwarding` accepts local-origin JSON actions `create`, `revoke`, `simulate` with a fixture name, `dismiss` with a review ID, and `correct` with a review ID and validated purchase fields. The browser cannot provide trust metadata. The local API projects only matched events into authenticated order, shipment and refund reads. A refund email alone never supplies received-payment evidence.

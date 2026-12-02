@@ -19,7 +19,7 @@ npm run dev
 
 Open [the homepage](http://localhost:5173) or [the demo dashboard](http://localhost:5173/app/overview?demo=1). Choose full, sparse or empty data in the workspace. The demo and local account workspaces use separate API endpoints.
 
-To exercise local authentication, sign up using a synthetic email and a password of at least 12 characters. In the interactive API terminal, enter `mailbox synthetic@example.test` with that email to retrieve verification or password reset codes. Verify the email in the web form, then sign in. Accounts and sessions live in memory and reset when the API restarts. Auth requests accept the configured loopback development origins on ports 5173, 5174 and 3000.
+To exercise local authentication, sign up using a synthetic email and a password of at least 12 characters. In the interactive API terminal, enter `mailbox synthetic@example.test` with that email to retrieve verification or password reset codes. Verify the email in the web form, then sign in. Sessions and verification codes reset when the API restarts. Accounts also reset unless optional SQLite storage is enabled. Auth requests accept the configured loopback development origins on ports 5173, 5174 and 3000.
 
 Run `npm run dev:admin` for the separate [administration app](http://localhost:5174). From the API terminal, grant a verified synthetic account the local administrator role with `grant-admin synthetic@example.test`. Use the same hostname for the web and admin apps so the local session cookie is available. Regular accounts receive a denial from the API.
 
@@ -48,9 +48,16 @@ Browser tests start the API and both UI servers on ports 8787, 5173 and 5174. Se
 
 ## Integration status
 
-Phase 2 begins with a local forwarding simulation. Sign in locally with a verified synthetic account and open **Connections**. Create a test address, choose a sample message, and simulate delivery. Try the shipping confirmation before the order confirmation to see it enter review and then match automatically. Repeat a message to test replay handling. Shipment and retailer-issued refund evidence appears on the order and refund screens. Use **Revoke address** to invalidate the alias and **Dismiss** to remove a review entry.
+Phase 2 begins with a local forwarding simulation. Sign in locally with a verified synthetic account and open **Connections**. Create a test address, choose a sample message, and simulate delivery. Try the shipping confirmation before the order confirmation to see it enter review and then match automatically. Repeat a message to test replay handling. Shipment and retailer-issued refund evidence appears on the order and refund screens. Use **Revoke address** to invalidate the alias and **Dismiss** to remove a review entry. Eligible messages also offer **Correct**. A saved correction creates a purchase with an explicit manual source.
 
-The simulation uses reserved `.invalid` addresses and built-in samples. The inbox and its projected records reset with the local API. The fallback extractor is a typed extension point with an output validator, and current callers use deterministic sample parsing. Live email, durable storage, manual correction and external AI remain pending.
+The simulation uses reserved `.invalid` addresses and built-in samples. By default the inbox resets with the local API. To keep synthetic accounts and forwarding records between restarts, stop the local API and run it with a private SQLite file.
+
+```sh
+mkdir -p -m 700 .aftercart-local
+AFTERCART_LOCAL_DB=.aftercart-local/development.sqlite npm run dev:api
+```
+
+Use one API process per database file. Sign in again after restart. The database retains password hashes, account metadata, forwarding aliases, fingerprints and normalized records. Raw messages, sessions and verification challenges are excluded. The fallback extractor is a typed extension point with an output validator, and current callers use deterministic sample parsing. Live email, production storage and external AI remain pending.
 
 Live forwarding requires an independently approved AfterCart sender/receiver domain and inbound provider, provider-signed webhook verification, durable tenant-scoped deduplication and retention controls. Graph needs an AfterCart application registration and delegated Mail.Read review. Gmail needs an AfterCart OAuth application and the applicable Google verification and assessment. Consumer carrier, OpenAI, Resend, banking and Stripe adapters require independently approved AfterCart credentials and terms before activation. Production identity, persistence, legal documents, export/deletion and deployment remain launch gates.
 
