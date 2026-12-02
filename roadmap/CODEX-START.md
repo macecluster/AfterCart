@@ -1,0 +1,13 @@
+# First implementation task
+Goal: build a runnable local foundation, not a production release.
+1. Inspect repository and confirm remote is macecluster/AfterCart. Read AGENTS.md and all blueprint documents. Create feature/phase-01-foundation from main.
+2. Scaffold npm workspace: apps/web (React/TypeScript/Vite PWA), apps/api (Worker-compatible TypeScript), packages/domain (schemas/state machines), packages/ui (tokens/components), migrations, tests and docs. Use local mock adapters; no paid services or deployment. Add README commands, .env.example with names only, .gitignore and CI lint/typecheck/test/build.
+3. Build premium responsive shell: onboarding, overview, orders, order details, deliveries, returns, refunds, warranties, invoices, policies, connections, support, analytics, settings; admin separate role/shell. Implement overview, order detail, returns and refunds first; remaining pages honest empty states, not pretend functionality. German/English strings. Light/dark and mobile bottom nav. Use design tokens and original concept references when available.
+4. Implement typed domain models, local D1-compatible migrations, tenant-scoped API and synthetic fixtures. Use a clearly marked demo mode; no insecure production auth. Add auth interface and local-only session mechanism or documented secure implementation. No real mail or banking connection until approval.
+5. Implement deterministic parser for synthetic retailer emails, schema validation, dedupe, event matching, uncertain review, item-level deadline calculation with sourced policy fixture, refund issued vs received and partial allocation. Do not execute inbound instructions. Test split shipments, partial refunds, duplicates, unknown dates, cross-tenant access and malformed input.
+6. Run lint, typecheck, unit/integration tests and build. Capture actual screenshots at 390 and 1440 in light/dark, demo/sparse/empty. Check overflow, accessibility, navigation and visual consistency. Document any missing tool or failing test.
+7. Open draft PR only with scope, architecture decisions, test results, screenshots, known gaps, next steps. No merge or deploy. Never touch BizLedger.
+## Subsequent gates
+Phase 2 forwarding + review; Phase 3 policy and reminders; Phase 4 carrier and refund reconciliation; Phase 5 approved Outlook/Gmail OAuth; Phase 6 banking, billing, native apps. Each requires explicit approval for external resources and production changes.
+## Acceptance
+Local setup reproducible; demo clearly labeled; all implemented controls work; no invented live data; tests cover critical states; no secrets; no BizLedger changes. Report exact branch/commit/PR and unresolved blockers.
