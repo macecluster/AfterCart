@@ -1,0 +1,6 @@
+name = "aftercart-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-02"
+workers_dev = false
+preview_urls = false
+# Bind independently provisioned D1, private R2 and queues after owner approval.

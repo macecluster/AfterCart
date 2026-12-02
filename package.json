@@ -1,0 +1,38 @@
+{
+  "name": "aftercart",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "dev:admin": "vite --config apps/admin/vite.config.ts --host 0.0.0.0",
+    "dev:api": "node apps/api/src/local.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "test:ui": "node tests/browser.mjs",
+    "build": "node --input-type=module -e \"process.env.NODE_ENV='production'; const { build } = await import('vite'); await build(); await build({configFile:'apps/admin/vite.config.ts'})\""
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.577.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "typescript-eslint": "^8",
+    "playwright": "^1.57",
+    "axe-core": "^4.11"
+  }
+}
