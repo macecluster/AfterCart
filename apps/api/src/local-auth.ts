@@ -1,15 +1,19 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
-import { json, type Auth, type Identity } from './index.ts'
+import type { LocalAccount, LocalAccountStorage } from './local-storage.ts'
+import { json, type Auth } from './index.ts'
 
 const passwordHash = (password: string, salt: string) => scryptSync(password, salt, 64)
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 const token = () => randomBytes(32).toString('base64url')
 const sessionAge = 3600
-type Person = { identity: Identity; salt: string; hash: Buffer }
 type Challenge = { email: string; purpose: 'verify' | 'reset'; expires: number }
 
-export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge['purpose']; code: string }[]>; grantAdmin(email: string): boolean } {
-  const people = new Map<string, Person>()
+export function localAuth(storage?: LocalAccountStorage): Auth & { mailbox: Map<string, { purpose: Challenge['purpose']; code: string }[]>; grantAdmin(email: string): boolean } {
+  const people = new Map(storage?.load())
+  const save = (email: string,account: LocalAccount) => {
+    storage?.save(email,account)
+    people.set(email,account)
+  }
   const mailbox = new Map<string, { purpose: Challenge['purpose']; code: string }[]>()
   const challenges = new Map<string, Challenge>()
   const sessions = new Map<string, { email: string; expires: number }>()
@@ -28,7 +32,7 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
     grantAdmin(email) {
       const person = people.get(email)
       if (!person?.identity.verified) return false
-      person.identity.role = 'admin'
+      save(email,{...person,identity:{...person.identity,role:'admin'}})
       return true
     },
     async authenticate(request) {
@@ -41,9 +45,8 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
         const identity = await this.authenticate(request)
         return identity ? json(identity) : json({ error:'authentication-required' }, 401)
       }
-      const origin = request.headers.get('origin')
-      const originAllowed = origin && /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174|3000)$/.test(origin)
-      if (request.method !== 'POST' || !originAllowed || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+      const origin = localOrigin(request)
+      if (request.method !== 'POST' || !origin || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
         return json({ error:'invalid-request' }, 403)
       }
       if (Date.now() - windowStart >= 60_000) { attempts = 0; windowStart = Date.now() }
@@ -68,7 +71,7 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !acceptable) return json({error:'invalid-input'}, 400)
         if (!person) {
           const salt = token()
-          people.set(email, { identity: {userId:crypto.randomUUID(), workspaceId:crypto.randomUUID(), role:'member', verified:false}, salt, hash:passwordHash(password, salt) })
+          save(email, { identity: {userId:crypto.randomUUID(), workspaceId:crypto.randomUUID(), role:'member', verified:false}, salt, hash:passwordHash(password, salt) })
         }
         if (!person?.identity.verified) challenge(email, 'verify')
         return json({status:'verification-pending'}, 202)
@@ -84,14 +87,14 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
         if (!record || !account || record.purpose !== endpoint || record.expires <= Date.now() || (endpoint === 'reset' && !acceptable)) {
           return json({error:'invalid-challenge'}, 400)
         }
-        challenges.delete(key)
-        mailbox.delete(record.email)
-        if (endpoint === 'verify') account.identity.verified = true
+        if (endpoint === 'verify') save(record.email,{...account,identity:{...account.identity,verified:true}})
         else {
-          account.salt = token()
-          account.hash = passwordHash(password, account.salt)
+          const salt = token()
+          save(record.email,{...account,salt,hash:passwordHash(password,salt)})
           for (const [id, session] of sessions) if (session.email === record.email) sessions.delete(id)
         }
+        challenges.delete(key)
+        mailbox.delete(record.email)
         return json({status:'ok'})
       }
       if (endpoint !== 'sign-in') return json({error:'not-found'}, 404)
@@ -105,4 +108,9 @@ export function localAuth(): Auth & { mailbox: Map<string, { purpose: Challenge[
       return new Response(null, { status:204, headers:{'Set-Cookie':cookie(id, sessionAge, secure), 'Cache-Control':'no-store'} })
     },
   }
+}
+
+export function localOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+  return origin && /^https?:\/\/(localhost|127\.0\.0\.1):(5173|5174|3000)$/.test(origin) ? origin : null
 }

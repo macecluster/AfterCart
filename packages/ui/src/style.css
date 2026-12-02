@@ -215,3 +215,5 @@ a.product:hover,a.attention:hover,a.line:hover { color: var(--primary) }
   .public-footer { flex-wrap: wrap }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none !important; scroll-behavior: auto !important } }
+.forward-address { overflow-wrap: anywhere; margin-top: 10px; font-family: ui-monospace, monospace }
+.forward-correction label { display: grid; gap: 5px }

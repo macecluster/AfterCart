@@ -8,8 +8,8 @@ export type Order = {
   shipments: { id: string; carrier: string; events: Milestone[] }[]
 }
 export type Return = { id: string; orderId: string; itemId: string; quantity: number; events: Milestone[] }
-export type Refund = { id: string; orderId: string; returnId?: string; amount: Money; issued: number; method: 'card' | 'store-credit'; evidence: Evidence }
-export type Credit = { id: string; merchant: string; date: string; amount: Money; method: Refund['method']; source: string; reference?: string }
+export type Refund = { id: string; orderId: string; returnId?: string; amount: Money; issued: number; method: 'card' | 'store-credit' | 'unknown'; evidence: Evidence }
+export type Credit = { id: string; merchant: string; date: string; amount: Money; method: Exclude<Refund['method'], 'unknown'>; source: string; reference?: string }
 export type Allocation = { refundId: string; creditId: string; minor: number }
 export type Policy = {
   id: string; country: string; category: string; retailer: string; seller: string

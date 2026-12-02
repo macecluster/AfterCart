@@ -4,8 +4,16 @@ import { application, json } from './index.ts'
 import { localAuth } from './local-auth.ts'
 import { demo } from '../../../fixtures/demo.ts'
 
-const auth = localAuth()
-const fetch = application(auth, { async read() { return demo('empty') } })
+import { localInbox } from '../../../packages/email-parser/src/inbox.ts'
+import { localForwarding } from './local-forwarding.ts'
+
+import { localStorage } from './local-storage.ts'
+
+const path = process.env.AFTERCART_LOCAL_DB
+const storage = path ? localStorage(path) : undefined
+const auth = localAuth(storage?.accounts)
+const inbox = localInbox(undefined,Date.now,storage?.inbox)
+const fetch = application(auth, { async read(workspaceId) { return inbox.dataset(workspaceId,demo('empty')) } }, localForwarding(inbox))
 const port = Number(process.env.AFTERCART_API_PORT ?? 8787)
 createServer(async (req, res) => {
   try {

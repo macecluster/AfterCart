@@ -6,3 +6,8 @@ Inbound email and carrier webhooks authenticated separately; validate signatures
 ## Phase 1 implementation
 
 The local API exposes health, synthetic demo retrieval, local email/password session endpoints, and authenticated overview, order detail, shipment, return and refund reads. The admin endpoint requires the platform admin role. Local auth uses an interactive terminal mailbox and in-memory sessions. Payment allocations, imports, exports and other mutations above are planned.
+
+
+## Phase 2 local forwarding
+
+`GET /v1/forwarding` reads the verified session workspace’s address and review queue. `POST /v1/forwarding` accepts local-origin JSON actions `create`, `revoke`, `simulate` with a fixture name, `dismiss` with a review ID, and `correct` with a review ID and validated purchase fields. The browser cannot provide trust metadata. The local API projects only matched events into authenticated order, shipment and refund reads. A refund email alone never supplies received-payment evidence.
